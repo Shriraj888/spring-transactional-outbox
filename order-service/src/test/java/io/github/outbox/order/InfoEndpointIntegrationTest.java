@@ -2,6 +2,8 @@ package io.github.outbox.order;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.dmitriyiliyov.oncebox.starter.OnceboxAutoConfiguration;
+import io.github.dmitriyiliyov.oncebox.starter.outbox.OutboxAutoConfiguration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,8 +58,10 @@ class InfoEndpointIntegrationTest {
         }
     }
 
+    // oncebox registers through auto-configuration and needs a database, so it is excluded here.
     @Configuration(proxyBeanMethods = false)
-    @EnableAutoConfiguration(exclude = {DataSourceAutoConfiguration.class, KafkaAutoConfiguration.class})
+    @EnableAutoConfiguration(exclude = {DataSourceAutoConfiguration.class, KafkaAutoConfiguration.class,
+            OnceboxAutoConfiguration.class, OutboxAutoConfiguration.class})
     static class TestApplication {
     }
 }

@@ -1,5 +1,7 @@
 package io.github.outbox.order.domain;
 
+import io.github.dmitriyiliyov.oncebox.starter.OnceboxAutoConfiguration;
+import io.github.dmitriyiliyov.oncebox.starter.outbox.OutboxAutoConfiguration;
 import io.github.outbox.order.api.AdminOutboxController;
 import io.github.outbox.order.api.OrderExceptionHandler;
 import io.github.outbox.order.config.OrderEventsTopicProperties;
@@ -91,8 +93,9 @@ class OutboxEventRedeliveryIntegrationTest {
         registry.add("app.kafka.order-events.replicas", () -> 1);
     }
 
+    // oncebox registers through auto-configuration, so it is excluded here: the test sends without the outbox.
     @SpringBootConfiguration
-    @EnableAutoConfiguration
+    @EnableAutoConfiguration(exclude = {OnceboxAutoConfiguration.class, OutboxAutoConfiguration.class})
     @EnableConfigurationProperties(OrderEventsTopicProperties.class)
     @Import({OutboxEventRedeliveryService.class, AdminOutboxController.class, OrderExceptionHandler.class})
     static class Application {
