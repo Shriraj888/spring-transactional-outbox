@@ -55,6 +55,20 @@ class OrderWriteIntegrationTest {
     }
 
     @Test
+    void get_whenOrderIsCreated_shouldReturnNullCancellationTime() {
+        OrderApi.Response created = service.create(request(), "checkout-get");
+        OrderApi.Response loaded = service.get(created.id());
+        assertThat(loaded.cancelledAt()).isNull();
+        assertThat(loaded.items()).hasSize(1);
+    }
+
+    @Test
+    void get_whenOrderDoesNotExist_shouldReportNotFound() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.get(999))
+                .isInstanceOf(io.github.outbox.order.debezium.domain.OrderNotFoundException.class);
+    }
+
+    @Test
     void cancel_whenCreated_shouldStoreCancelledEvent() throws Exception {
         OrderApi.Response created = service.create(request(), "checkout-2");
         OrderApi.Response cancelled = service.cancel(created.id(), "cancel-2");
@@ -63,6 +77,36 @@ class OrderWriteIntegrationTest {
         JsonNode payload = payload(OrderEventTypes.ORDER_CANCELLED);
         assertThat(payload.get("orderId").asLong()).isEqualTo(created.id());
         assertThat(payload.get("correlationId").asText()).isEqualTo("cancel-2");
+    }
+
+    @Test
+    void cancel_whenOrderIsAlreadyCancelled_shouldNotAddAnotherEvent() {
+        OrderApi.Response created = service.create(request(), "checkout-3");
+        service.cancel(created.id(), "cancel-3");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.cancel(created.id(), "cancel-again"))
+                .isInstanceOf(io.github.outbox.order.debezium.domain.OrderAlreadyCancelledException.class);
+        assertThat(jdbc.sql("SELECT count(*) FROM outbox WHERE aggregateid=:id")
+                .param("id", String.valueOf(created.id())).query(Long.class).single()).isEqualTo(2);
+    }
+
+    @Test
+    void cancel_whenOrderDoesNotExist_shouldReportNotFound() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.cancel(999, "cancel-missing"))
+                .isInstanceOf(io.github.outbox.order.debezium.domain.OrderNotFoundException.class);
+    }
+
+    @Test
+    void create_whenCorrelationIdIsBlank_shouldGenerateCorrelationId() throws Exception {
+        OrderApi.Response order = service.create(request(), " ");
+        JsonNode payload = payload(OrderEventTypes.ORDER_CREATED);
+        assertThat(payload.get("correlationId").asText()).isNotBlank();
+        assertThat(payload.get("orderId").asLong()).isEqualTo(order.id());
+    }
+
+    @Test
+    void create_whenCorrelationIdIsNull_shouldGenerateCorrelationId() throws Exception {
+        service.create(request(), null);
+        assertThat(payload(OrderEventTypes.ORDER_CREATED).get("correlationId").asText()).isNotBlank();
     }
 
     @Test

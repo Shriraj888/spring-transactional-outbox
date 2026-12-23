@@ -12,6 +12,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -37,6 +38,22 @@ class OrderControllerIntegrationTest {
         when(service.get(99)).thenThrow(new OrderNotFoundException(99));
         mvc.perform(get("/api/v1/orders/99")).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.type").value("https://spring-transactional-outbox/errors/order-not-found"));
+    }
+
+    @Test
+    void get_whenPresent_shouldReturnOrder() throws Exception {
+        when(service.get(7)).thenReturn(new OrderApi.Response(7, 42, "CREATED", new java.math.BigDecimal("21.00"),
+                java.time.Instant.parse("2026-11-14T10:15:30Z"), null, java.util.List.of()));
+        mvc.perform(get("/api/v1/orders/7")).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(7));
+    }
+
+    @Test
+    void cancel_whenSuccessful_shouldReturnCancelledOrderAndForwardCorrelationId() throws Exception {
+        when(service.cancel(7, "c-2")).thenReturn(new OrderApi.Response(7, 42, "CANCELLED", new java.math.BigDecimal("21.00"),
+                java.time.Instant.parse("2026-11-14T10:15:30Z"), java.time.Instant.parse("2026-11-14T10:16:30Z"), java.util.List.of()));
+        mvc.perform(post("/api/v1/orders/7/cancel").header("X-Correlation-Id", "c-2"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
+        verify(service).cancel(7, "c-2");
     }
 
     @Test
