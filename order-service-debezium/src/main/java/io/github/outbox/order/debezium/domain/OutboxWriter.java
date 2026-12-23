@@ -21,9 +21,10 @@ public class OutboxWriter {
     public UUID write(String type, long orderId, OrderEvent event) {
         UUID id = UUID.randomUUID();
         try {
+            String payload = mapper.writeValueAsString(event);
             jdbc.sql("INSERT INTO outbox (id,aggregatetype,aggregateid,type,payload) VALUES (:id,'order',:aggregate,:type,CAST(:payload AS JSONB))")
                     .param("id", id).param("aggregate", String.valueOf(orderId)).param("type", type)
-                    .param("payload", mapper.writeValueAsString(event)).update();
+                    .param("payload", payload).update();
         } catch (JsonProcessingException ex) {
             throw new IllegalStateException("Could not serialize outbox event", ex);
         }
